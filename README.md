@@ -76,4 +76,7 @@ README.md
 
 ## 5. Tác giả
 
-Tài khoản GitHub: khanhhoatrinh4-droid. Họ tên đầy đủ, MSSV và lớp học phần chờ sinh viên bổ sung.
+- **Họ và tên:** Trịnh Khánh Hòa
+- **MSSV:** 2124110293
+- **Lớp:** CCQ2411E
+- **Tài khoản GitHub:** khanhhoatrinh4-droid
