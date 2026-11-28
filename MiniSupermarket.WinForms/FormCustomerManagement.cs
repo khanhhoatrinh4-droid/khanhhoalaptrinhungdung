@@ -13,7 +13,7 @@ namespace MiniSupermarket.WinForms {
         }
 
         // Tự động tải danh sách khách hàng khi mở Form
-        private async void FormCustomerManagement_Load(object sender, EventArgs e) {
+        private async void FormCustomerManagement_Load(object? sender, EventArgs e) {
             await LoadCustomersAsync();
         }
 
@@ -22,18 +22,19 @@ namespace MiniSupermarket.WinForms {
             try {
                 var customers = await _client.GetFromJsonAsync<List<CustomerDto>>("customers");
                 dgvCustomers.DataSource = customers;
+                ClearInputs();
             } catch (Exception ex) {
                 MessageBox.Show("Lỗi kết nối Server: " + ex.Message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
         // Nút Tải lại danh sách
-        private async void btnLoad_Click(object sender, EventArgs e) {
+        private async void btnLoad_Click(object? sender, EventArgs e) {
             await LoadCustomersAsync();
         }
 
         // Khi click vào một dòng trên DataGridView: Hiển thị dữ liệu lên các ô nhập liệu
-        private void dgvCustomers_CellClick(object sender, DataGridViewCellEventArgs e) {
+        private void dgvCustomers_CellClick(object? sender, DataGridViewCellEventArgs e) {
             if (e.RowIndex >= 0) {
                 DataGridViewRow row = dgvCustomers.Rows[e.RowIndex];
                 txtCustomerId.Text = row.Cells["CustomerId"].Value?.ToString() ?? string.Empty;
@@ -46,79 +47,97 @@ namespace MiniSupermarket.WinForms {
         }
 
         // Nút THÊM MỚI (CREATE)
-        private async void btnAdd_Click(object sender, EventArgs e) {
-            int.TryParse(txtRewardPoints.Text, out int points);
+        private async void btnAdd_Click(object? sender, EventArgs e) {
+            try {
+                if (!int.TryParse(txtRewardPoints.Text, out int points) || points < 0) {
+                    MessageBox.Show("Điểm tích lũy phải là số nguyên không âm.");
+                    return;
+                }
 
-            var newCustomer = new {
-                CustomerName = txtCustomerName.Text.Trim(),
-                PhoneNumber = txtPhoneNumber.Text.Trim(),
-                Address = txtAddress.Text.Trim(),
-                RewardPoints = points,
-                MembershipRank = string.IsNullOrWhiteSpace(cboMembershipRank.Text) ? "Chuẩn" : cboMembershipRank.Text
-            };
+                var newCustomer = new {
+                    CustomerName = txtCustomerName.Text.Trim(),
+                    PhoneNumber = txtPhoneNumber.Text.Trim(),
+                    Address = txtAddress.Text.Trim(),
+                    RewardPoints = points,
+                    MembershipRank = string.IsNullOrWhiteSpace(cboMembershipRank.Text) ? "Chuẩn" : cboMembershipRank.Text
+                };
 
-            var response = await _client.PostAsJsonAsync("customers", newCustomer);
-            if (response.IsSuccessStatusCode) {
-                MessageBox.Show("Thêm khách hàng mới thành công!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                await LoadCustomersAsync();
-                ClearInputs();
-            } else {
-                MessageBox.Show("Thêm mới thất bại! Kiểm tra lại thông tin hoặc số điện thoại bị trùng.", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                using var response = await _client.PostAsJsonAsync("customers", newCustomer);
+                if (response.IsSuccessStatusCode) {
+                    MessageBox.Show("Thêm khách hàng mới thành công!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    await LoadCustomersAsync();
+                    ClearInputs();
+                } else {
+                    MessageBox.Show("Thêm mới thất bại! Kiểm tra lại thông tin hoặc số điện thoại bị trùng.", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+            } catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) {
+                MessageBox.Show("Không kết nối được API. " + ex.Message);
             }
         }
 
         // Nút CẬP NHẬT (UPDATE)
-        private async void btnUpdate_Click(object sender, EventArgs e) {
-            if (string.IsNullOrEmpty(txtCustomerId.Text)) {
-                MessageBox.Show("Vui lòng chọn khách hàng cần sửa!", "Cảnh báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
+        private async void btnUpdate_Click(object? sender, EventArgs e) {
+            try {
+                if (string.IsNullOrEmpty(txtCustomerId.Text)) {
+                    MessageBox.Show("Vui lòng chọn khách hàng cần sửa!", "Cảnh báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
 
-            int id = int.Parse(txtCustomerId.Text);
-            int.TryParse(txtRewardPoints.Text, out int points);
+                int id = int.Parse(txtCustomerId.Text);
+                if (!int.TryParse(txtRewardPoints.Text, out int points) || points < 0) {
+                    MessageBox.Show("Điểm tích lũy phải là số nguyên không âm.");
+                    return;
+                }
 
-            var updateCustomer = new {
-                CustomerId = id,
-                CustomerName = txtCustomerName.Text.Trim(),
-                PhoneNumber = txtPhoneNumber.Text.Trim(),
-                Address = txtAddress.Text.Trim(),
-                RewardPoints = points,
-                MembershipRank = string.IsNullOrWhiteSpace(cboMembershipRank.Text) ? "Chuẩn" : cboMembershipRank.Text
-            };
+                var updateCustomer = new {
+                    CustomerId = id,
+                    CustomerName = txtCustomerName.Text.Trim(),
+                    PhoneNumber = txtPhoneNumber.Text.Trim(),
+                    Address = txtAddress.Text.Trim(),
+                    RewardPoints = points,
+                    MembershipRank = string.IsNullOrWhiteSpace(cboMembershipRank.Text) ? "Chuẩn" : cboMembershipRank.Text
+                };
 
-            var response = await _client.PutAsJsonAsync($"customers/{id}", updateCustomer);
-            if (response.IsSuccessStatusCode) {
-                MessageBox.Show("Cập nhật khách hàng thành công!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                await LoadCustomersAsync();
-                ClearInputs();
-            } else {
-                MessageBox.Show("Cập nhật thất bại!", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                using var response = await _client.PutAsJsonAsync($"customers/{id}", updateCustomer);
+                if (response.IsSuccessStatusCode) {
+                    MessageBox.Show("Cập nhật khách hàng thành công!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    await LoadCustomersAsync();
+                    ClearInputs();
+                } else {
+                    MessageBox.Show("Cập nhật thất bại!", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+            } catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) {
+                MessageBox.Show("Không kết nối được API. " + ex.Message);
             }
         }
 
         // Nút XÓA (DELETE)
-        private async void btnDelete_Click(object sender, EventArgs e) {
-            if (string.IsNullOrEmpty(txtCustomerId.Text)) {
-                MessageBox.Show("Vui lòng chọn khách hàng cần xóa!", "Cảnh báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            int id = int.Parse(txtCustomerId.Text);
-            var confirm = MessageBox.Show($"Bạn có chắc muốn xóa khách hàng ID = {id}?", "Xác nhận", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-            if (confirm == DialogResult.Yes) {
-                var response = await _client.DeleteAsync($"customers/{id}");
-                if (response.IsSuccessStatusCode) {
-                    MessageBox.Show("Xóa khách hàng thành công!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    await LoadCustomersAsync();
-                    ClearInputs();
-                } else {
-                    MessageBox.Show("Xóa thất bại!", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        private async void btnDelete_Click(object? sender, EventArgs e) {
+            try {
+                if (string.IsNullOrEmpty(txtCustomerId.Text)) {
+                    MessageBox.Show("Vui lòng chọn khách hàng cần xóa!", "Cảnh báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
                 }
+
+                int id = int.Parse(txtCustomerId.Text);
+                var confirm = MessageBox.Show($"Bạn có chắc muốn xóa khách hàng ID = {id}?", "Xác nhận", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                if (confirm == DialogResult.Yes) {
+                    using var response = await _client.DeleteAsync($"customers/{id}");
+                    if (response.IsSuccessStatusCode) {
+                        MessageBox.Show("Xóa khách hàng thành công!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        await LoadCustomersAsync();
+                        ClearInputs();
+                    } else {
+                        MessageBox.Show("Xóa thất bại!", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    }
+                }
+            } catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) {
+                MessageBox.Show("Không kết nối được API. " + ex.Message);
             }
         }
 
         // Nút TÌM KIẾM (SEARCH theo Tên hoặc Số điện thoại)
-        private async void btnSearch_Click(object sender, EventArgs e) {
+        private async void btnSearch_Click(object? sender, EventArgs e) {
             string keyword = txtKeyword.Text.Trim();
             if (string.IsNullOrEmpty(keyword)) {
                 await LoadCustomersAsync();
@@ -128,8 +147,9 @@ namespace MiniSupermarket.WinForms {
             try {
                 var result = await _client.GetFromJsonAsync<List<CustomerDto>>($"customers/search?keyword={Uri.EscapeDataString(keyword)}");
                 dgvCustomers.DataSource = result;
-            } catch (Exception) {
-                MessageBox.Show("Không tìm thấy khách hàng phù hợp!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                ClearInputs();
+            } catch (Exception ex) {
+                MessageBox.Show("Tìm kiếm thất bại. " + ex.Message, "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
         }
 
